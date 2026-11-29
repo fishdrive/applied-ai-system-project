@@ -1,405 +1,225 @@
-# 🎵 Music Recommender Simulation
+# Music Recommender Simulation (MusicTaster)
 
-## Project Summary
+## Original Project and Summary
 
-In this project you will build and explain a small music recommender system.
+**Music Recommender Simulation** is the original AI110 project developed across
+Modules 1–3. Its original goal was to represent a small music catalog and listener taste profiles, score songs by matching their attributes, and explain the resulting rankings. It demonstrates a transparent content-based recommender and selectable ranking strategies; it is an educational simulation, not a production streaming service.
 
-Your goal is to:
+## What This Project Does
 
-- Represent songs and a user "taste profile" as data
-- Design a scoring rule that turns that data into recommendations
-- Evaluate what your system gets right and wrong
-- Reflect on how this mirrors real world AI recommenders
+The app accepts a natural-language music request, retrieves relevant entries
+from the local song catalog, and ranks those candidates for a listener. It
+shows the catalog evidence and scoring reasons behind each recommendation,
+then runs repeatability and quality checks. This retrieval-grounded workflow
+demonstrates how looking up relevant information before ranking can make
+recommendations more responsive and easier to inspect.
 
-This project recommends songs from a small CSV catalog. It compares each
-song's features with a listener profile, ranks the results, and explains each
-score.
+This is a small, offline recommender simulation. It uses deterministic
+retrieval and scoring rather than a generative language model, and does not
+require an API key or external service.
 
----
+## Architecture Overview
 
-## How The System Works
+The system diagram is in [`diagrams/architecture.mmd`](diagrams/architecture.mmd).
+In short:
 
-Real-world streaming services such as Spotify and YouTube use signals such as
-listening history, skips, saves, and similarities between users, along with
-song details and audio features. This project uses a content-based approach.
-It compares song features with a listener's preferences, scores each song,
-then ranks the results. It does not learn from a large community of listeners.
+1. A human enters a request and optional starting taste profile.
+2. The CLI interprets recognized preferences; the retriever searches
+   [`data/songs.csv`](data/songs.csv), using the curated vocabulary in
+   [`data/query_expansions.json`](data/query_expansions.json), and records
+   matching evidence.
+3. The preference scorer ranks only retrieved songs and produces explanations
+   from their catalog features.
+4. Runtime checks measure repeatability, evidence grounding, query-intent
+   alignment, duplicate songs, and artist diversity.
+5. The human reviews the results and can refine the request. The `pytest`
+   suite separately checks retrieval, scoring, and quality-check behavior.
 
-Each song stores identifying details, genre and mood, and audio features such as
-energy, tempo, valence, danceability, and acousticness. It also has five
-additional features: popularity (0–100), release decade, detailed mood tags,
-vocal style, and lyrical theme. The profile includes a matching preference for
-each feature used by the scoring logic.
+## Setup Instructions
 
-The example taste profile used by the recommender is:
+**Prerequisites:** Python 3.10 or later. Run commands from the repository root.
+The app uses only the Python standard library. [`requirements.txt`](requirements.txt)
+pins `pytest` for tests.
 
-```python
-user_prefs = {
-    "favorite_genre": "pop",
-    "favorite_mood": "happy",
-    "target_energy": 0.8,
-    "likes_acoustic": False,
-    "target_popularity": 80,
-    "preferred_decade": 2020,
-    "preferred_mood_tags": ["uplifting", "bright"],
-    "preferred_vocal_style": "group",
-    "preferred_lyrical_theme": "new beginnings",
-}
-```
-
-The current algorithm gives each song a score starting at 0:
-
-- Add **1.0 point** for an exact genre match and **1.0 point** for an exact
-  mood match.
-- Add up to **2.0 points** for energy closeness. Closer energy earns more.
-- Add up to **1.0 point** for popularity closeness on the 0–100 scale.
-- Add **0.5 point** each for a release-decade match, any shared detailed mood
-  tag, a vocal-style match, and a lyrical-theme match.
-- Add **0.5 point** when acousticness fits the acoustic preference: at least
-  0.6 for acoustic listeners or at most 0.4 for listeners who prefer less
-  acoustic sound.
-
-Popularity closeness is calculated as `max(0, 1 - abs(song_popularity -
-target_popularity) / 100)`. Energy closeness is
-`2 * max(0, 1 - abs(song_energy - target_energy))`. Songs are ranked by their
-total feature score. The maximum feature score is **7.5 points**. During
-ranking, each previously selected song by the same artist adds a **1-point
-penalty**. This helps avoid filling the list with one artist. The explanation
-shows the penalty when it applies.
-
-### Ranking Modes
-
-The recommender uses the Strategy design pattern for ranking modes. Choose a
-mode by changing `RANKING_MODE` in `src/main.py`:
-
-```python
-RANKING_MODE = "Genre-First"
-```
-
-Available modes are **Balanced**, **Genre-First**, and **Mood-First**. Balanced
-uses the feature score as-is. Genre-First adds a 2-point bonus for a favorite
-genre match. Mood-First adds a 2-point bonus for a favorite mood match. These
-bonuses affect the displayed score, and their reasons are shown with the
-recommendation. Artist variety is still applied while selecting the top list.
-For the High-Energy Pop profile, Balanced ranks “Rooftop Lights” above “Gym
-Hero,” while Genre-First moves “Gym Hero” above “Rooftop Lights.” Mood-First
-adds its bonus to happy songs.
-
----
-
-## Getting Started
-
-### Setup
-
-1. Create a virtual environment (optional but recommended):
-
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate      # Mac or Linux
-   .venv\Scripts\activate         # Windows
-
-2. Install dependencies
+### macOS / Linux
 
 ```bash
-pip install -r requirements.txt
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m src.main --query "upbeat high-energy pop for a workout"
+python -m src.evaluate_recommender
+python -m pytest -q
 ```
 
-3. Run the app:
+### Windows PowerShell
+
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m src.main --query "upbeat high-energy pop for a workout"
+python -m src.evaluate_recommender
+python -m pytest -q
+```
+
+Use `python -m src.main --help` to see the available query and profile options.
+For example, select a profile with
+`--profile "Chill Lofi"`. The CLI logs catalog counts and rejected or
+unsupported requests; unmatched searches return a clear error instead of
+unrelated recommendations.
+
+## Sample Interactions
+
+These are excerpts from running the commands below against the included
+18-song catalog. Each command prints matching evidence and score explanations;
+the excerpts show the top results and quality summary.
+
+### 1. Upbeat, high-energy pop
 
 ```bash
-python -m src.main
+python -m src.main --query "upbeat high-energy pop for a workout"
 ```
 
-### Running Tests
+```text
+Top results:
+1. Sunrise City — Neon Echo (7.26)
+2. Rooftop Lights — Indigo Parade (5.65)
+3. Gym Hero — Max Pulse (5.42)
 
-Run the starter tests with:
+Reliability checks: PASS
+Query relevance: 60% | Artist diversity: 100%
+```
+
+### 2. Chill lofi for studying
 
 ```bash
-pytest
+python -m src.main --query "chill lofi for studying" --profile "Chill Lofi"
 ```
-
-You can add more tests in `tests/test_recommender.py`.
-
----
-
-## Sample Recommendation Output
-
-```
-Loaded songs: 18
-
-Top recommendations (Balanced):
-
-1. Sunrise City
-   Score: 7.38
-   Reasons: +1.0 genre match: pop; +1.0 mood match: happy; +1.96 energy similarity (2x weight); +0.92 popularity similarity; +0.5 release decade match: 2020s; +0.5 detailed mood match: bright, uplifting; +0.5 vocal style match: group; +0.5 lyrical theme match: new beginnings; +0.5 acoustic preference match
-
-2. Rooftop Lights
-   Score: 5.85
-   Reasons: +1.0 mood match: happy; +1.92 energy similarity (2x weight); +0.93 popularity similarity; +0.5 release decade match: 2020s; +0.5 detailed mood match: uplifting; +0.5 vocal style match: group; +0.5 acoustic preference match
-
-3. Gym Hero
-   Score: 4.72
-   Reasons: +1.0 genre match: pop; +1.74 energy similarity (2x weight); +0.98 popularity similarity; +0.5 release decade match: 2020s; +0.5 acoustic preference match
-
-4. Afterglow Circuit
-   Score: 4.31
-   Reasons: +1.82 energy similarity (2x weight); +0.99 popularity similarity; +0.5 release decade match: 2020s; +0.5 vocal style match: group; +0.5 acoustic preference match
-
-5. Island Signal
-   Score: 4.19
-   Reasons: +1.78 energy similarity (2x weight); +0.91 popularity similarity; +0.5 release decade match: 2020s; +0.5 vocal style match: group; +0.5 acoustic preference match
-```
-
-### Results for Named User Profiles
-
-**High-Energy Pop**
 
 ```text
-Loaded songs: 18
-Top recommendations (Balanced):
+Top results:
+1. Library Rain — Paper Lanterns (6.99)
+2. Midnight Coding — LoRoom (5.80)
+3. Focus Flow — LoRoom (4.37)
 
-1. Sunrise City
-   Score: 7.38
-   Reasons: +1.0 genre match: pop; +1.0 mood match: happy; +1.96 energy similarity (2x weight); +0.92 popularity similarity; +0.5 release decade match: 2020s; +0.5 detailed mood match: bright, uplifting; +0.5 vocal style match: group; +0.5 lyrical theme match: new beginnings; +0.5 acoustic preference match
-
-2. Rooftop Lights
-   Score: 5.85
-   Reasons: +1.0 mood match: happy; +1.92 energy similarity (2x weight); +0.93 popularity similarity; +0.5 release decade match: 2020s; +0.5 detailed mood match: uplifting; +0.5 vocal style match: group; +0.5 acoustic preference match
-
-3. Gym Hero
-   Score: 4.72
-   Reasons: +1.0 genre match: pop; +1.74 energy similarity (2x weight); +0.98 popularity similarity; +0.5 release decade match: 2020s; +0.5 acoustic preference match
-
-4. Afterglow Circuit
-   Score: 4.31
-   Reasons: +1.82 energy similarity (2x weight); +0.99 popularity similarity; +0.5 release decade match: 2020s; +0.5 vocal style match: group; +0.5 acoustic preference match
-
-5. Island Signal
-   Score: 4.19
-   Reasons: +1.78 energy similarity (2x weight); +0.91 popularity similarity; +0.5 release decade match: 2020s; +0.5 vocal style match: group; +0.5 acoustic preference match
+Reliability checks: PASS
+Query relevance: 83% | Artist diversity: 75%
 ```
 
-**Chill Lofi**
+### 3. Intense rock
+
+```bash
+python -m src.main --query "intense rock perseverance" --profile "Deep Intense Rock"
+```
 
 ```text
-Loaded songs: 18
-Top recommendations (Balanced):
+Top results:
+1. Storm Runner — Voltline (7.47)
+2. Velvet Static — Iron Orchard (4.65)
+3. Gym Hero — Max Pulse (4.37)
 
-1. Library Rain
-   Score: 7.49
-   Reasons: +1.0 genre match: lofi; +1.0 mood match: chill; +2.00 energy similarity (2x weight); +0.99 popularity similarity; +0.5 release decade match: 2020s; +0.5 detailed mood match: calm, reflective; +0.5 vocal style match: solo; +0.5 lyrical theme match: study; +0.5 acoustic preference match
-
-2. Midnight Coding
-   Score: 5.80
-   Reasons: +1.0 genre match: lofi; +1.0 mood match: chill; +1.86 energy similarity (2x weight); +0.94 popularity similarity; +0.5 detailed mood match: calm; +0.5 acoustic preference match
-
-3. Spacewalk Thoughts
-   Score: 4.74
-   Reasons: +1.0 mood match: chill; +1.86 energy similarity (2x weight); +0.88 popularity similarity; +0.5 detailed mood match: calm; +0.5 acoustic preference match
-
-4. Coffee Shop Stories
-   Score: 4.40
-   Reasons: +1.96 energy similarity (2x weight); +0.94 popularity similarity; +0.5 detailed mood match: reflective; +0.5 vocal style match: solo; +0.5 acoustic preference match
-
-5. Blue Ember
-   Score: 4.07
-   Reasons: +1.66 energy similarity (2x weight); +0.91 popularity similarity; +0.5 detailed mood match: reflective; +0.5 vocal style match: solo; +0.5 acoustic preference match
+Reliability checks: PASS
+Query relevance: 67% | Artist diversity: 100%
 ```
 
-**Deep Intense Rock**
+The app reports when a request cannot be checked against the data. For example,
+the catalog contains no lyrics or content-rating field, so it warns that it
+cannot verify “no explicit lyrics.”
+
+## Optional RAG and Evaluation Enhancements
+
+### Custom vocabulary source
+
+The retriever now combines the song catalog with the separate
+[`data/query_expansions.json`](data/query_expansions.json) vocabulary. The
+curated entries expand natural-language phrases into catalog terms before
+retrieval; the CLI prints the added terms so the expansion is inspectable.
+
+**Before:** with expansions disabled, `quiet productivity` retrieved only
+“Glasshouse Waltz,” because “quiet” appears in its artist name, The Quiet
+Atlas. **After:** the curated phrase adds terms including `calm`, `focus`,
+`concentration`, and `lofi`; retrieval returns seven candidates and ranks
+“Library Rain” first (score 7.49). This improves this example but does not
+eliminate false matches or replace human review.
+
+### Repeatable evaluation harness
+
+Run the predefined cases with:
+
+```bash
+python -m src.evaluate_recommender
+```
+
+The harness checks expected top recommendations and the runtime reliability
+metrics for four requests. It prints per-case intent alignment and artist
+diversity, a pass count, and exits unsuccessfully if any case fails.
+Captured, reproducible command output is available in
+[`assets/reproducible_outputs.md`](assets/reproducible_outputs.md).
+
+## Design Decisions
+
+- **Retrieve before ranking:** Local weighted term matching searches song
+  titles, artists, genres, moods, tags, and other catalog fields. Curated
+  expansions live in a separate JSON source so vocabulary can be extended
+  without editing recommender code. Retrieval changes which songs are eligible
+  for ranking rather than merely displaying search results beside unrelated
+  recommendations.
+- **Keep ranking explainable:** The existing preference scorer and Balanced,
+  Genre-First, and Mood-First strategies remain in use. Each result includes
+  matching evidence and a score breakdown, and a repeat-artist penalty
+  encourages variety.
+- **Prefer offline and reproducible behavior:** No model download, network
+  access, or API credential is required. This makes setup and tests simpler,
+  but the retriever is less flexible than embeddings or a language model and
+  can miss unfamiliar wording.
+- **Treat checks as guardrails, not proof:** The app repeats the request and
+  measures repeatability, grounding, intent alignment, duplicates, and artist
+  diversity. These checks do not prove that a person will like a song or that
+  the catalog metadata is correct.
+
+## Testing Summary
+
+- **Automated tests:** `python -m pytest -q` — **17/17 passed**. Tests cover
+  CSV loading, scoring, ranking strategies, retrieval, query overrides,
+  unsupported constraints, unmatched requests, and quality checks.
+- **Evaluation harness:** `python -m src.evaluate_recommender` — **4/4
+  predefined cases passed**, including a custom-vocabulary case.
+- **Runtime checks:** the app repeats each query and checks identical rankings,
+  retrieved-evidence grounding, unique songs, at least 60% intent alignment,
+  and at least 60% distinct artists.
+- **Sample results:** pop workout — PASS (60% intent alignment); chill lofi —
+  PASS (83%); intense rock — PASS (67%). The query “intense rock with
+  determined energy” scored 40% and was correctly marked `REVIEW`.
+- No human-evaluation study was conducted. These automated checks measure
+  consistency and catalog-feature matches, not whether people like the songs;
+  the catalog and its popularity values are illustrative rather than listener
+  feedback.
+
+### Guardrail example
+
+This request retrieves plausible candidates but misses the 60% intent
+alignment threshold, so the app flags the result for review:
+
+```bash
+python -m src.main --query "intense rock with determined energy" --profile "Deep Intense Rock"
+```
 
 ```text
-Loaded songs: 18
-Top recommendations (Balanced):
-
-1. Storm Runner
-   Score: 7.47
-   Reasons: +1.0 genre match: rock; +1.0 mood match: intense; +1.98 energy similarity (2x weight); +0.99 popularity similarity; +0.5 release decade match: 2010s; +0.5 detailed mood match: determined, intense; +0.5 vocal style match: group; +0.5 lyrical theme match: perseverance; +0.5 acoustic preference match
-
-2. Velvet Static
-   Score: 4.65
-   Reasons: +1.88 energy similarity (2x weight); +0.77 popularity similarity; +0.5 release decade match: 2010s; +0.5 detailed mood match: intense; +0.5 vocal style match: group; +0.5 acoustic preference match
-
-3. Gym Hero
-   Score: 4.37
-   Reasons: +1.0 mood match: intense; +1.94 energy similarity (2x weight); +0.93 popularity similarity; +0.5 acoustic preference match
-
-4. Sunday Parade
-   Score: 3.98
-   Reasons: +1.66 energy similarity (2x weight); +0.82 popularity similarity; +0.5 release decade match: 2010s; +0.5 vocal style match: group; +0.5 acoustic preference match
-
-5. Afterglow Circuit
-   Score: 3.94
-   Reasons: +1.98 energy similarity (2x weight); +0.96 popularity similarity; +0.5 vocal style match: group; +0.5 acoustic preference match
+Query: "intense rock with determined energy"
+Reliability checks: REVIEW
+Query relevance: 40%
+Repeatable ranking: True
+Grounded in retrieved evidence: True
+No duplicate songs: True
+Artist diversity: 100% (target: at least 60%)
 ```
-
----
-
-## Experiments You Tried
-
-### Edge-Case Profile Results
-
-Ran the recommender against conflicting, unsupported, out-of-range, and tie-test
-profiles. The output below shows the actual top-five recommendations for each
-profile.
-
-**Conflicting preferences: high-energy sad rock**
-
-The edge-case output snapshots below are historical. They were collected
-before the current weights, additional scored attributes, and artist-variety
-penalty were added. Their scores do not represent the current algorithm.
-
-```text
-Profile: {'favorite_genre': 'rock', 'favorite_mood': 'sad', 'target_energy': 0.9, 'likes_acoustic': False}
-Top recommendations:
-
-1. Storm Runner
-   Score: 2.99
-   Reasons: +2.0 genre match: rock; +0.99 energy similarity
-
-2. Afterglow Circuit
-   Score: 0.99
-   Reasons: +0.99 energy similarity
-
-3. Gym Hero
-   Score: 0.97
-   Reasons: +0.97 energy similarity
-
-4. Velvet Static
-   Score: 0.94
-   Reasons: +0.94 energy similarity
-
-5. Sunrise City
-   Score: 0.92
-   Reasons: +0.92 energy similarity
-```
-
-**Unsupported genre and mood**
-
-```text
-Profile: {'favorite_genre': 'underwater jazz', 'favorite_mood': 'triumphant', 'target_energy': 0.4, 'likes_acoustic': True}
-Top recommendations:
-
-1. Focus Flow
-   Score: 1.00
-   Reasons: +1.00 energy similarity
-
-2. Midnight Coding
-   Score: 0.98
-   Reasons: +0.98 energy similarity
-
-3. Coffee Shop Stories
-   Score: 0.97
-   Reasons: +0.97 energy similarity
-
-4. Library Rain
-   Score: 0.95
-   Reasons: +0.95 energy similarity
-
-5. Paper Moons
-   Score: 0.93
-   Reasons: +0.93 energy similarity
-```
-
-**Energy target above the expected range**
-
-```text
-Profile: {'favorite_genre': 'ambient', 'favorite_mood': 'chill', 'target_energy': 1.5, 'likes_acoustic': True}
-Top recommendations:
-
-1. Spacewalk Thoughts
-   Score: 3.00
-   Reasons: +2.0 genre match: ambient; +1.0 mood match: chill; +0.00 energy similarity
-
-2. Midnight Coding
-   Score: 1.00
-   Reasons: +1.0 mood match: chill; +0.00 energy similarity
-
-3. Library Rain
-   Score: 1.00
-   Reasons: +1.0 mood match: chill; +0.00 energy similarity
-
-4. Velvet Static
-   Score: 0.46
-   Reasons: +0.46 energy similarity
-
-5. Gym Hero
-   Score: 0.43
-   Reasons: +0.43 energy similarity
-```
-
-**Energy target below the expected range**
-
-```text
-Profile: {'favorite_genre': 'ambient', 'favorite_mood': 'chill', 'target_energy': -0.5, 'likes_acoustic': True}
-Top recommendations:
-
-1. Spacewalk Thoughts
-   Score: 3.22
-   Reasons: +2.0 genre match: ambient; +1.0 mood match: chill; +0.22 energy similarity
-
-2. Library Rain
-   Score: 1.15
-   Reasons: +1.0 mood match: chill; +0.15 energy similarity
-
-3. Midnight Coding
-   Score: 1.08
-   Reasons: +1.0 mood match: chill; +0.08 energy similarity
-
-4. Glasshouse Waltz
-   Score: 0.19
-   Reasons: +0.19 energy similarity
-
-5. Coffee Shop Stories
-   Score: 0.13
-   Reasons: +0.13 energy similarity
-```
-
-**Tie test at energy 0.5**
-
-```text
-Profile: {'favorite_genre': 'not-in-catalog', 'favorite_mood': 'not-in-catalog', 'target_energy': 0.5, 'likes_acoustic': False}
-Top recommendations:
-
-1. Blue Ember
-   Score: 0.98
-   Reasons: +0.98 energy similarity
-
-2. Paper Moons
-   Score: 0.97
-   Reasons: +0.97 energy similarity
-
-3. Golden Hour Road
-   Score: 0.92
-   Reasons: +0.92 energy similarity
-
-4. Midnight Coding
-   Score: 0.92
-   Reasons: +0.92 energy similarity
-
-5. Focus Flow
-   Score: 0.90
-   Reasons: +0.90 energy similarity
-```
-
----
-
-## Limitations and Risks
-
-The catalog is small, and its popularity values are examples rather than real
-listening data. Exact tag matching can miss songs with similar moods or themes.
-The score also gives energy a strong weight, which can outweigh other matches.
-See the [Model Card](model_card.md) for more limits and evaluation notes.
-
----
 
 ## Reflection
 
-Read and complete `model_card.md`:
-
-[**Model Card**](model_card.md)
-
-Write 1 to 2 paragraphs here about what you learned:
-
-- about how recommenders turn data into predictions
-- about where bias or unfairness could show up in systems like this
+This project taught me that retrieval and ranking are separate problem-solving
+steps: finding relevant catalog entries is not enough unless the ranking and
+explanations use those entries. Deterministic scores and visible evidence make
+the system easier to debug, but they do not guarantee that its metadata or
+recommendations are correct. See [`model_card.md`](model_card.md) for the
+responsible-AI and AI-collaboration reflection.

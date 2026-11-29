@@ -1,67 +1,131 @@
-# 🎧 Model Card: Music Recommender Simulation
+# Model Card: Music Recommender Simulation
 
-## 1. Model Name  
+## 1. Model Name
 
-#MusicTaster
+**MusicTaster** — a classroom content-based music recommender.
 
-## 2. Intended Use  
+## 2. Intended Use
 
-#This tool ranks songs by a listener's preferences and explains each result. It is for classroom learning, not real-world recommendations. It assumes the song tags are correct and that one profile can represent a listener's taste.
+This project demonstrates how song metadata and a listener profile can be used
+to retrieve, rank, and explain recommendations. It is intended for learning
+and experimentation, not as a production streaming or behavioral-profiling
+system.
 
-## 3. How the Model Works  
+## 3. How the System Works
 
-#The recommender checks genre, mood, energy, and acousticness. It also checks popularity, release decade, detailed mood tags, vocal style, and lyrical theme. Genre and mood matches add one point each. Energy closeness adds up to two points. Popularity closeness adds up to one point. A matching decade, mood tag, vocal style, lyrical theme, or acoustic preference adds half a point. The system adds the points and ranks the songs. It also lists the reasons for each score. The feature score can reach 7.5 points. During ranking, each earlier recommendation by the same artist subtracts one point. This helps the list include more artists.
+Natural-language requests are matched against catalog fields using local
+weighted term overlap and a curated query vocabulary stored separately in
+`data/query_expansions.json`. The preference scorer ranks only retrieved songs,
+and each result includes matched catalog evidence and a score explanation.
+Balanced, Genre-First, and Mood-First strategies are available. A repeat-artist
+penalty encourages variety.
 
-The original recipe gave genre more weight and energy less weight. The current recipe halves the genre points and doubles the energy points. The added song features now affect the scores too. The user can choose Balanced, Genre-First, or Mood-First ranking. Genre-First gives an extra bonus for a favorite genre. Mood-First gives an extra bonus for a favorite mood.
+This system is deterministic software; it does not use a trained model or
+generative language model. Its runtime checks repeat a request and measure
+ranking consistency, evidence grounding, query-intent alignment, duplicate
+songs, and artist diversity.
 
-## 4. Data  
+## 4. Data
 
-#The catalog has 18 songs. It includes pop, rock, lofi, jazz, classical, folk, and other genres. Each song has genre, mood, energy, tempo, valence,
-danceability, and acousticness. Five added fields are popularity, release
-decade, detailed mood tags, vocal style, and lyrical theme. The catalog does not include real listening history or actual lyrics.
+The local CSV contains 18 illustrative songs with genre, mood, energy, tempo,
+valence, danceability, acousticness, popularity, release decade, mood tags,
+vocal style, and lyrical theme. A second local source,
+`data/query_expansions.json`, maps common phrases to those catalog terms. The
+catalog has no real listening history, verified popularity data, lyrics, or
+content ratings.
 
----
+## 5. Strengths
 
-## 5. Strengths  
+- Results are grounded in visible catalog fields and include score reasons.
+- Retrieval changes which songs are eligible for ranking.
+- The app runs offline and does not require user history or an external API.
+- Automated checks make inconsistent or poorly aligned results visible.
 
-#The system works well when a listener's genre and mood are in the catalog.
-The pop and happy profile ranked matching songs near the top. Extra song
-features help distinguish songs with similar genres and energy. The artist
-penalty also helps prevent one artist from taking several top spots.
+## 6. Limitations, Bias, and Potential Misuse
 
----
+### Limitations and biases
 
-## 6. Limitations and Bias 
+The catalog is small and its popularity values are illustrative. Exact term
+matching and a limited synonym map can miss a request or retrieve songs that
+match only part of it. Energy has substantial weight and can outweigh genre
+or mood. Artist variety is encouraged, but this does not ensure fair exposure
+for artists or genres. The system cannot determine whether metadata is true,
+whether a person will like a recommendation, or whether a song has explicit
+lyrics.
 
+### Could the system be misused, and how should that be prevented?
 
+If adapted for a larger service, its ranking could be tuned to steer listeners
+toward commercially favored artists or repeatedly narrow their exposure. The
+current project does not collect listening histories or personal identifiers,
+and it shows the evidence behind each result. Those are limited safeguards,
+not a guarantee against misuse. A real deployment should disclose ranking
+criteria, validate metadata, audit exposure across artists and genres, avoid
+sensitive-attribute targeting, and keep human review available. The app warns
+when it cannot verify a constraint instead of claiming, for example, that
+lyrics are clean.
 
-#The catalog is small, and its popularity values are made up for this project. Energy has more weight than genre, so it can dominate a ranking. The system uses exact matches for many tags, so similar labels may not match. It does not check whether user targets are within the expected ranges. The artist penalty encourages variety in one list, but it is only a small fairness step. It does not guarantee equal exposure for all artists or genres.
+## 7. Reliability Evaluation and What Surprised Me
 
+### What was tested
 
----
+The automated suite reports **17/17 tests passing**. It checks data loading,
+ranking behavior, query-driven retrieval and preference overrides, the custom
+vocabulary source, grounding, unsupported constraints, unmatched searches,
+and recommendation quality. The standalone harness
+(`python -m src.evaluate_recommender`) reports **4/4 predefined cases
+passing**. At runtime, a result passes only if the repeated ranking is
+identical, recommendations are unique and grounded, intent alignment is at
+least 60%, and at least 60% of recommended artists are distinct.
 
-## 7. Evaluation  
+Three sample requests passed: pop workout (60% intent alignment), chill lofi
+(83%), and intense rock (67%). A request for “intense rock with determined
+energy” received only 40% intent alignment and was marked `REVIEW`.
 
+### What surprised me during testing?
 
-#I tested the High-Energy Pop, Chill Lofi, and Deep Intense Rock profiles. Each put songs with matching preferences near the top. I also tested profiles with unavailable labels and out-of-range energy targets. Those tests showed that energy can dominate when labels do not match, and that invalid targets can still affect scores.
+I was surprised that “intense rock with determined energy” looked specific
+but still produced a `REVIEW`: the small catalog and vocabulary rules
+retrieved some songs that matched only one part of the request. I also found
+that `quiet productivity` without vocabulary expansion retrieved only
+“Glasshouse Waltz” because its artist is “The Quiet Atlas”; the added phrase
+mapping instead retrieved seven candidates and ranked “Library Rain” first.
+These results show that both false matches and missing matches are possible.
+The runtime metrics are metadata-based proxies, not listener studies, and a
+passing score does not prove that a person will like the results.
 
-### Comparing Profile Results
+## 8. Future Work
 
-| Profiles compared | What changed, and why |
-|---|---|
-| High-Energy Pop vs. Chill Lofi | Pop favors “Sunrise City.” Lofi favors “Library Rain,” which matches its genre, mood, acoustic preference, and low energy target. The repeat-artist penalty also makes room for other artists in the lofi top five. |
-| Chill Lofi vs. Deep Intense Rock | The lofi profile favors calm songs. The rock profile favors “Storm Runner,” which matches its rock, intense, high-energy preferences. |
-| High-Energy Pop vs. Deep Intense Rock | Both prefer energetic music, but their genre, mood, decade, and detailed tags differ. Those matches help “Sunrise City” and “Storm Runner” lead their lists. |
+Use a larger, verified catalog; validate profile ranges and metadata; improve
+query understanding; and evaluate recommendations with consent-based user
+feedback and artist-exposure audits. Add lyric or content-rating fields only
+when they come from a reliable source.
 
----
+## 9. Responsible-AI Reflection and Collaboration
 
-## 8. Future Work  
+### How I collaborated with AI
 
-#I would use real song data and validate preference ranges. I would also add more songs and test how each ranking mode affects recommendation variety.
+I used an AI coding assistant to brainstorm the retrieval-and-evaluation
+approach and to help implement it. I reviewed the generated changes, ran the
+test suite and example queries, and revised behavior when tests or outputs
+exposed mismatches.
 
----
+### Suggestion accepted
 
-## 9. Personal Reflection  
+I accepted the suggestion to retrieve catalog entries before ranking and to
+add reliability checks. I extended retrieval with a separate curated
+vocabulary source and added a repeatable evaluation harness. Retrieval now
+changes the candidate pool and exposes evidence; the checks make
+repeatability, grounding, intent alignment, duplicates, and artist diversity
+measurable.
 
-#I learned that recommendation systems can use different methods. I was
-surprised that a simple score could find songs I might like. I also learned that choosing the features is an important part of designing a recommender.
+### Suggestion not accepted as written
+
+The initial proposal was to use a generative AI prompt to explain retrieved
+songs. I did not add an external language model as proposed. With only 18
+illustrative records, no verified lyrics, and no configured model service, a
+generative explanation could imply facts the catalog does not support and
+would add setup and credential requirements. I kept explanations
+deterministic and tied to catalog fields instead. This improves
+reproducibility and transparency but makes the system less flexible with
+unfamiliar requests.

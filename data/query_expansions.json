@@ -1,0 +1,14 @@
+{
+  "workout": ["gym", "high energy", "energetic", "intense", "driven"],
+  "gym": ["workout", "high energy", "energetic", "intense", "driven"],
+  "energetic": ["high energy", "intense", "driven", "euphoric"],
+  "upbeat": ["happy", "joyful", "uplifting", "bright"],
+  "cheerful": ["happy", "joyful", "uplifting", "bright"],
+  "relaxing": ["chill", "calm", "reflective", "peaceful", "low energy"],
+  "relaxed": ["chill", "calm", "reflective", "peaceful", "low energy"],
+  "study": ["focused", "focus", "concentration", "lofi"],
+  "quiet productivity": ["calm", "reflective", "focused", "focus", "concentration", "study", "lofi"],
+  "productive": ["focused", "focus", "concentration", "study", "lofi"],
+  "melancholy": ["melancholic", "heartbreak", "blues"],
+  "celebration": ["joyful", "playful", "euphoric", "house", "reggae"]
+}

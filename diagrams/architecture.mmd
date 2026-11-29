@@ -1,8 +1,16 @@
 flowchart TD
-    A[User Input] --> B[Main Application]
-    B --> C[Retriever]
-    C --> D[(Knowledge Base)]
-    B --> E[LLM]
-    E --> F[Output]
-    F --> G[Evaluation / Testing]
-    
+    U[Human enters a music request] --> P[CLI parses query and profile]
+    P --> R[Retriever searches catalog]
+    D[(data/songs.csv)] --> R
+    V[(data/query_expansions.json)] --> R
+    R --> X[Retrieved songs and matched evidence]
+    X --> S[Preference scorer ranks candidates]
+    P --> S
+    S --> G[Grounded explanations]
+    G --> E[Runtime quality checks]
+    E --> O[Recommendations, checks, and any warnings]
+    O --> H[Human reviews results and refines request]
+    H --> U
+    T[Evaluation script and pytest] -. tests retrieval .-> R
+    T -. tests ranking .-> S
+    T -. tests quality checks .-> E
